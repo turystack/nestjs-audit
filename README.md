@@ -155,7 +155,7 @@ The audit trail for NestJS — who changed what, when and from where, for every 
 - **A history to read**: `list` by organization, workspace, actor, action, period and correlation, cursor-paged by `(occurred_at, audit_event_id)`; `get` by id. Every read states its scope.
 - **The project's own layout**: `organization_id` and `workspace_id` always; more scope columns (`scopeColumns: ['store_location_id']`), set only with an organization, and the correlation column under the project's name (`correlationColumn: 'correlation_code'`) — the same options to `auditTables` and `AuditTrailModule.register`.
 
-Rows are `is_test` when the worker writes them inside `runInTestContext` — the producer's test flag does not cross the bus; a project replaying a test run's facts wraps the worker's call.
+A test's facts are recorded as `is_test` — the event carries the mark to the worker — and the history answers them only inside a test.
 
 No erasure: the trail is never redacted nor anonymized.
 

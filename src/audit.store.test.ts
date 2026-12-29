@@ -1,3 +1,4 @@
+import { registerTestContextReader } from '@turystack/nestjs-database'
 import type { SQL } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
@@ -167,7 +168,7 @@ describe('AuditStore', () => {
 			'plc_1',
 		])
 		expect(db.statements[1].sql).toBe(
-			'select audit_event_id, organization_id, workspace_id, partner_location_id, actor_kind, actor_user_id, session_id, client, ip_address, user_agent, correlation_code as correlation_id, action, subject, changes, fact_reference, occurred_at, created_at from audit_event where correlation_code = $1 and partner_location_id = $2 order by occurred_at desc, audit_event_id desc limit $3',
+			'select audit_event_id, organization_id, workspace_id, partner_location_id, actor_kind, actor_user_id, session_id, client, ip_address, user_agent, correlation_code as correlation_id, action, subject, changes, fact_reference, occurred_at, created_at from audit_event where correlation_code = $1 and partner_location_id = $2 and is_test = false order by occurred_at desc, audit_event_id desc limit $3',
 		)
 		expect(read.scope).toEqual({
 			partner_location_id: 'plc_1',
@@ -218,7 +219,7 @@ describe('AuditStore', () => {
 
 		const [{ params, sql }] = db.statements
 		expect(sql).toMatch(
-			/where organization_id = \$1 and \(workspace_id = \$2 or workspace_id is null\) and actor_user_id = \$3 and action in \(\$4, \$5\) and occurred_at >= \$6::timestamptz and occurred_at <= \$7::timestamptz and correlation_id = \$8 and \(occurred_at, audit_event_id\) < \(\$9::timestamptz, \$10\) order by occurred_at desc, audit_event_id desc limit \$11$/,
+			/where organization_id = \$1 and \(workspace_id = \$2 or workspace_id is null\) and actor_user_id = \$3 and action in \(\$4, \$5\) and occurred_at >= \$6::timestamptz and occurred_at <= \$7::timestamptz and correlation_id = \$8 and \(occurred_at, audit_event_id\) < \(\$9::timestamptz, \$10\) and is_test = false order by occurred_at desc, audit_event_id desc limit \$11$/,
 		)
 		expect(params).toEqual([
 			'org_1',
@@ -257,7 +258,32 @@ describe('AuditStore', () => {
 		expect(db.statements[0].sql).toContain(
 			'where organization_id is null and workspace_id = $1',
 		)
-		expect(db.statements[1].sql).not.toContain('where')
+		expect(db.statements[1].sql).toContain(
+			'from audit_event where is_test = false order by',
+		)
+	})
+
+	it('answers a test its own rows too, and nobody else one of them', async () => {
+		const store = new AuditStore()
+		const db = executor()
+
+		await store.get(db, 'aud_1')
+		registerTestContextReader(() => true)
+
+		try {
+			await store.list(db, {}, 5)
+			await store.get(db, 'aud_1')
+		} finally {
+			registerTestContextReader(undefined)
+		}
+
+		expect(
+			db.statements.map(({ sql }) => sql.includes('is_test = false')),
+		).toEqual([
+			true,
+			false,
+			false,
+		])
 	})
 
 	it('gets one row by id, or nothing', async () => {

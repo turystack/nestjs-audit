@@ -32,7 +32,7 @@ API Histórico ──> AuditTrailService.list({ organization_id, … }) ──> 
 | `fact_reference` | text | no | `<action>:<fact identifier>` — `<action>:<event>:<fact identifier>` when the action is recorded from several events, since an identifier is unique only per event (EVT-7); unique |
 | `occurred_at` | timestamptz | no | When it happened, by the producer's clock |
 | `created_at` | timestamptz | no | When the trail wrote it (the database's clock) |
-| `is_test` | boolean | no | Added by the schema builder; `true` inside `runInTestContext` |
+| `is_test` | boolean | no | Added by the schema builder; `true` inside a test (`runInTest` of `nestjs-context`). Outside one, `list` and `get` answer no test row |
 
 Checks: `audit_event_actor_kind_check`, `audit_event_actor_check` (`(actor_user_id is not null) = (actor_kind in ('user','operator'))`), `audit_event_session_check` (`session_id is null or actor_user_id is not null`), `audit_event_origin_check` (`actor_kind in ('user','operator') or num_nonnulls(ip_address, user_agent) = 0`), `audit_event_workspace_check`, and `audit_event_<column>_check` (`<column> is null or organization_id is not null`) per scope column. Indexes: unique `fact_reference`; `(organization_id, occurred_at desc, audit_event_id desc)`; `(actor_user_id, occurred_at desc)`; `(<correlation column>)`.
 

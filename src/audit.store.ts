@@ -1,3 +1,4 @@
+import { isInTestContext } from '@turystack/nestjs-database'
 import type { ActorKind } from '@turystack/nestjs-events'
 import { type SQL, sql } from 'drizzle-orm'
 
@@ -132,6 +133,15 @@ function json<T>(value: unknown, fallback: T): T {
 	}
 
 	return (typeof value === 'string' ? JSON.parse(value) : value) as T
+}
+
+/** The rule of the repositories, by hand: outside a test, a test row is not read. */
+function realRowsOnly(): SQL[] {
+	return isInTestContext()
+		? []
+		: [
+				sql`is_test = false`,
+			]
 }
 
 /** A row the database returned, as the history hands it out. */
@@ -285,6 +295,8 @@ export class AuditStore {
 			)
 		}
 
+		conditions.push(...realRowsOnly())
+
 		const where =
 			conditions.length > 0
 				? sql`where ${sql.join(conditions, sql` and `)}`
@@ -302,7 +314,13 @@ export class AuditStore {
 		auditEventId: string,
 	): Promise<AuditEvent | undefined> {
 		const result = await executor.execute(
-			sql`select ${selectOf(this._columns)} from audit_event where audit_event_id = ${auditEventId}`,
+			sql`select ${selectOf(this._columns)} from audit_event where ${sql.join(
+				[
+					sql`audit_event_id = ${auditEventId}`,
+					...realRowsOnly(),
+				],
+				sql` and `,
+			)}`,
 		)
 		const [row] = result.rows
 

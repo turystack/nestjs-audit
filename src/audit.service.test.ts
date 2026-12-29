@@ -1,4 +1,4 @@
-import { runInTestContext } from '@turystack/nestjs-database'
+import { registerTestContextReader } from '@turystack/nestjs-database'
 import { defineEvent } from '@turystack/nestjs-events'
 import { LoggerService } from '@turystack/nestjs-logger'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -202,15 +202,19 @@ describe('AuditTrailService.record', () => {
 	})
 
 	it('marks the row a test row inside a test run', async () => {
-		await runInTestContext(() =>
-			service().record({
+		registerTestContextReader(() => true)
+
+		try {
+			await service().record({
 				data: {
 					identifier: 'pwd_3',
 					user_id: 'usr_1',
 				},
 				name: 'iam.password_changed',
-			}),
-		)
+			})
+		} finally {
+			registerTestContextReader(undefined)
+		}
 
 		expect(inserted[0].is_test).toBe(true)
 	})
